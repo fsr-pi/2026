@@ -1,0 +1,3 @@
+# nektos/act: local variables and secrets (copy from *.example)
+.vars
+.secrets

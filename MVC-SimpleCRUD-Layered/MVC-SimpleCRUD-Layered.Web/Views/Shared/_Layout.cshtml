@@ -1,0 +1,69 @@
+@using System.Text.Json
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>@ViewData["Title"] - Events</title>
+  <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" asp-append-version="true" />
+  <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+  @RenderSection("Styles", required: false)
+</head>
+<body class="bg-body-tertiary">
+  <header class="border-bottom bg-white shadow-sm">
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index">Home</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+          <ul class="navbar-nav ms-auto gap-lg-2">
+            <li class="nav-item">
+              <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" asp-controller="PeopleSimple" asp-action="Index">People (simple version)</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" asp-controller="People" asp-action="Index">People</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container py-4">
+    @RenderBody()
+  </main>
+
+  <div class="toast-container position-fixed top-0 end-0 p-3">
+    <div id="app-toast" class="toast border-0 shadow-sm" role="status" aria-live="polite" aria-atomic="true">
+      <div id="app-toast-header" class="toast-header">
+        <strong id="app-toast-title" class="me-auto">Notification</strong>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+      <div id="app-toast-body" class="toast-body"></div>
+    </div>
+  </div>
+
+  <script src="~/lib/jquery/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/pager.js" asp-append-version="true"></script>
+  <script>             
+      @if (TempData[Constants.TempDataKeys.ToastMessage] is string toastMessage)
+      {
+            var initialToastJson = JsonSerializer.Serialize(new
+            {
+                  variant = TempData[Constants.TempDataKeys.ToastVariant] as string ?? Constants.ToastVariants.Success,
+                  title = TempData[Constants.TempDataKeys.ToastTitle] as string ?? Constants.ToastTitles.Notification,
+                  message = toastMessage
+            });
+            @:showAppToast(@Html.Raw(initialToastJson));
+      }
+  </script>
+  @RenderSection("Scripts", required: false)
+</body>
+</html>

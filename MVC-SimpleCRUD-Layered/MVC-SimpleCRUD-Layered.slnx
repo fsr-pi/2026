@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MVC-SimpleCRUD-Layered.Application/MVC-SimpleCRUD-Layered.Application.csproj" />
+  <Project Path="MVC-SimpleCRUD-Layered.Data/MVC-SimpleCRUD-Layered.Data.csproj" />
+  <Project Path="MVC-SimpleCRUD-Layered.Web/MVC-SimpleCRUD-Layered.Web.csproj" />
+</Solution>

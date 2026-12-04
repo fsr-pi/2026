@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Events.EF/Events.EF.csproj" />
+  <Project Path="MVC-SimpleCRUD/MVC-SimpleCRUD.csproj" />
+</Solution>

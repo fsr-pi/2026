@@ -1,0 +1,8 @@
+GROUP=5
+COURSE_ACRONYM=pi
+SERVER=localhost
+SSH_PORT=2222
+# database container from deployment-server/docker-compose.yml (service eventsdb)
+DB_SERVER=eventsdb
+DB_PORT=5432
+DB_NAME=events

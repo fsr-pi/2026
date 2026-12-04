@@ -1,0 +1,124 @@
+# Events.MVC: build, test and deploy (PI09)
+#   Runs only when started manually (GitHub: Actions → Run workflow; locally: act workflow_dispatch),
+#   so a change in the repository does not start it. Uncomment push/pull_request for real CI.
+#   repository secrets:   USERNAME, PASSWORD (SSH account of the group),
+#                         DB_USERNAME, DB_PASSWORD (database account)
+#   repository variables: GROUP, SERVER
+#          and optionally COURSE_ACRONYM, SSH_PORT, DB_SERVER, DB_PORT, DB_NAME
+# Locally (nektos/act) the values are read from .vars and .secrets
+# (copy .vars.example and .secrets.example; both files are ignored by Git).
+
+name: Events.MVC CI/CD
+env:
+  GROUP: ${{ vars.GROUP || '99' }}
+  COURSE_ACRONYM: ${{ vars.COURSE_ACRONYM || 'pi' }}
+  SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+  DEPLOY_SERVER: ${{ vars.SERVER }}
+  DB_SERVER: ${{ vars.DB_SERVER || 'localhost' }}
+  DB_PORT: ${{ vars.DB_PORT || '5432' }}
+  DB_NAME: ${{ vars.DB_NAME || 'events' }}
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [ main ]
+  # pull_request:
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    # ---------- CI: build and test ----------
+    - uses: actions/checkout@v6
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+    - name: Install ICU (act only)
+      # The act Medium image (catthehacker/ubuntu:act-latest) has no ICU, and .NET stops with
+      # "Couldn't find a valid ICU package". GitHub runners already have it; act sets ACT=true.
+      if: env.ACT == 'true'
+      run: |
+        if ! ldconfig -p | grep -q libicuuc; then
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update -qq
+          $SUDO apt-get install -y -qq --no-install-recommends libicu-dev
+        fi
+    - name: Restore dependencies
+      run: dotnet restore Events-MVC.slnx
+    - name: Build
+      run: dotnet build Events-MVC.slnx --configuration Release --no-restore
+    - name: Unit and integration tests
+      # In-memory database. Excluded: ProviderSpecificQueryShould (ILike needs PostgreSQL) and a test that fails
+      # on purpose (lecture example); the UI tests (Playwright) need a browser and a test database.
+      run: |
+        dotnet test Tests/Events.Tests.UnitTests --configuration Release --no-build --filter "FullyQualifiedName!~ProviderSpecificQueryShould&FullyQualifiedName!~PopulateModelStateValidationErrorsForMissingName"
+        dotnet test Tests/Events.Tests.IntegrationTests --configuration Release --no-build
+
+    # ---------- CD: deploy (not for pull requests; only if settings exist) ----------
+    - name: Calculate variables
+      id: variables
+      run: |
+        echo "port=$((50000 + 100 * 10#$GROUP))" >> $GITHUB_OUTPUT
+        echo "zip-filename=G$GROUP-V$GITHUB_RUN_NUMBER-$(date +'%Y-%m-%d').tar.gz" >> $GITHUB_OUTPUT
+        echo "publish-folder=${{ github.workspace }}/published" >> $GITHUB_OUTPUT
+        echo "group=$(printf '%02d' ${GROUP})" >> $GITHUB_OUTPUT
+    - name: Check settings
+      id: check-secrets
+      run: |
+        echo "deploy=${{ github.event_name != 'pull_request' && env.GROUP != 99 && env.DEPLOY_SERVER != '' && secrets.USERNAME != '' && secrets.PASSWORD != '' && secrets.DB_USERNAME != '' && secrets.DB_PASSWORD != '' }}" >> $GITHUB_OUTPUT
+    - name: Warn about missing settings
+      if: steps.check-secrets.outputs.deploy != 'true' && github.event_name != 'pull_request'
+      run: echo "::warning title=Deployment skipped::Variables GROUP and SERVER, or secrets USERNAME, PASSWORD, DB_USERNAME and DB_PASSWORD, are not set."
+
+    - name: Publish
+      if: steps.check-secrets.outputs.deploy == 'true'
+      run: dotnet publish Events.MVC/Events.MVC.csproj --configuration Release --no-build --output '${{ steps.variables.outputs.publish-folder }}'
+    - name: Set connection string in appsettings.json
+      if: steps.check-secrets.outputs.deploy == 'true'
+      uses: benday-inc/edit-dbconnstr-in-appsettings@v1.4
+      with:
+        pathtosettingsfile: '${{ steps.variables.outputs.publish-folder }}/appsettings.json'
+        name: EventsPostgres
+        connectionstring: "Host=${{ env.DB_SERVER }};Port=${{ env.DB_PORT }};Database=${{ env.DB_NAME }};Username=${{ secrets.DB_USERNAME }};Password=${{ secrets.DB_PASSWORD }}"
+    - name: Set Kestrel port
+      if: steps.check-secrets.outputs.deploy == 'true'
+      uses: jossef/action-set-json-field@v2.2
+      with:
+        file: ${{ steps.variables.outputs.publish-folder }}/appsettings.json
+        field: Kestrel.EndPoints.Http.Url
+        value: http://0.0.0.0:${{ steps.variables.outputs.port }}
+    - name: Set PathBase
+      if: steps.check-secrets.outputs.deploy == 'true'
+      uses: jossef/action-set-json-field@v2.2
+      with:
+        file: ${{ steps.variables.outputs.publish-folder }}/appsettings.json
+        field: PathBase
+        value: /${{ env.COURSE_ACRONYM }}/${{ steps.variables.outputs.group }}
+    - name: Compress
+      if: steps.check-secrets.outputs.deploy == 'true'
+      run: |
+        cd '${{ steps.variables.outputs.publish-folder }}'
+        tar -czf '${{ github.workspace }}/${{ steps.variables.outputs.zip-filename }}' .
+    - name: Copy to deployment server
+      if: steps.check-secrets.outputs.deploy == 'true'
+      uses: kostya-ten/ssh-server-deploy@v4
+      with:
+        host: ${{ env.DEPLOY_SERVER }}
+        username: ${{ secrets.USERNAME }}
+        password: ${{ secrets.PASSWORD }}
+        port: ${{ env.SSH_PORT }}
+        scp_source: ${{ steps.variables.outputs.zip-filename }}
+        scp_target: /var/www/${{ env.COURSE_ACRONYM }}/${{ steps.variables.outputs.group }}
+    - name: Unpack and request restart
+      if: steps.check-secrets.outputs.deploy == 'true'
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ env.DEPLOY_SERVER }}
+        username: ${{ secrets.USERNAME }}
+        password: ${{ secrets.PASSWORD }}
+        port: ${{ env.SSH_PORT }}
+        script: |
+          cd '/var/www/${{ env.COURSE_ACRONYM }}/${{ steps.variables.outputs.group }}'
+          tar -xzf ${{ steps.variables.outputs.zip-filename }} --no-overwrite-dir
+          rm ${{ steps.variables.outputs.zip-filename }}
+          date >> restart_required.txt

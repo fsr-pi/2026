@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Events.EF/Events.EF.csproj" />
+  <Project Path="Events.MVC/Events.MVC.csproj" />
+  <Project Path="Tests/Events.Tests.IntegrationTests/Events.Tests.IntegrationTests.csproj" />
+  <Project Path="Tests/Events.Tests.UITests/Events.Tests.UITests.csproj" />
+  <Project Path="Tests/Events.Tests.UnitTests/Events.Tests.UnitTests.csproj" />
+</Solution>

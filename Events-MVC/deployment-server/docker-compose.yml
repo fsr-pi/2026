@@ -1,0 +1,52 @@
+# own project name: the folder name (deployment-server) is common and would clash with other projects
+name: ${COURSE_ACRONYM:-pi}-demo
+
+services:
+  # Deployment server: SSH (2222), nginx (443), supervisor and incron
+  deployment-server:
+    build:
+      context: .
+      args:
+        COURSE_ACRONYM: ${COURSE_ACRONYM:-pi}
+        APP_DLL_NAME: ${APP_DLL_NAME:-Events.MVC.dll}
+    container_name: ${COURSE_ACRONYM:-pi}-demo-server
+    hostname: ${COURSE_ACRONYM:-pi}-demo-server
+    ports:
+      - "2222:22"
+      - "443:443"
+    restart: unless-stopped
+    depends_on:
+      eventsdb:
+        condition: service_healthy
+
+  # Database for the deployed application, created with the same scripts as sample-database/postgres-eventsdb.
+  # The deployed application reaches it at eventsdb:5432 (DB_SERVER=eventsdb in .vars);
+  # from the host it is available on port 5434, so it does not clash with sample-database (5432) or the test database (5433).
+  # The passwords are for the local simulation only.
+  eventsdb:
+    image: postgres:18
+    container_name: ${COURSE_ACRONYM:-pi}-demo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DEPLOY_DB_ADMIN:-admin}
+      POSTGRES_PASSWORD: ${DEPLOY_DB_ADMIN_PASSWORD:-pass-admin}
+      POSTGRES_DB: events
+      # used by the init scripts (01-roles.sh, 03-permissions.sh)
+      APP_DB_USER: ${DEPLOY_DB_USER:-sport}
+      APP_DB_PASSWORD: ${DEPLOY_DB_PASSWORD:-pass-sport}
+    ports:
+      - "${DEPLOY_DB_PORT:-5434}:5432"
+    volumes:
+      - eventsdb_data:/var/lib/postgresql
+      # the scripts run only when the volume is empty (first start or after docker compose down -v)
+      - ../../sample-database/postgres-eventsdb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # over TCP: during the init scripts the server listens only on a local socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d events"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  eventsdb_data:
