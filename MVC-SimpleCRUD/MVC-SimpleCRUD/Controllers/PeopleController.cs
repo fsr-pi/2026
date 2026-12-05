@@ -29,7 +29,8 @@ public class PeopleController : Controller
     this.pagingSettings = pagingSettings.Value;
   }
 
-  public async Task<IActionResult> Index(int page = 1, int pageSize = 0, string? sorts = null, string? searchText = null)
+  public async Task<IActionResult> Index(int page = 1, int pageSize = 0, string? sorts = null, string? searchText = null,
+                                        CancellationToken cancellationToken = default)
   {
     if (page < 1)
     {
@@ -50,7 +51,7 @@ public class PeopleController : Controller
       Sorts = sorts
     };
 
-    int totalCount = await ctx.People.CountAsync();
+    int totalCount = await ctx.People.CountAsync(cancellationToken);
 
     var query = ctx.People
                     .Select(p => new PersonInfo
@@ -70,7 +71,7 @@ public class PeopleController : Controller
     {
       sieveModel.Filters = $"({nameof(PersonInfo.FirstNameTranscription)}|{nameof(PersonInfo.LastNameTranscription)}|{nameof(PersonInfo.CountryName)})@=*{searchText}";
       filteredCount = await sieveProcessor.Apply(sieveModel, query, applyPagination: false, applySorting: false)
-                                          .CountAsync();
+                                          .CountAsync(cancellationToken);
     }
     else
     {
@@ -96,7 +97,7 @@ public class PeopleController : Controller
     if (filteredCount > 0)
     {
       query = sieveProcessor.Apply(sieveModel, query);
-      var people = await query.ToListAsync();
+      var people = await query.ToListAsync(cancellationToken);
       var model = new PagedList<PersonInfo>(people, pagingInfo);
       return View(model);
     }
