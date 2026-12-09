@@ -8,7 +8,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- same database provider as Events.MVC -->
     <DefineConstants>$(DefineConstants);POSTGRES</DefineConstants>
-    <UserSecretsId>Erasmus-STA-2026</UserSecretsId>
+    <UserSecretsId>PI</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

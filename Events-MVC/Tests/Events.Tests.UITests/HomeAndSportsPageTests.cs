@@ -61,6 +61,9 @@ public class HomeAndSportsPageTests
         await harness.Page.GetByPlaceholder("Search by sport name").FillAsync(sportName);
         await harness.Page.GetByRole(AriaRole.Button, new() { Name = "Filter" }).ClickAsync();
 
+        // The newly created sport is already present in the unfiltered list, so waiting
+        // for its text alone does not guarantee that the HTMX filter request has settled.
+        await Assertions.Expect(harness.Page.GetByRole(AriaRole.Link, new() { Name = "Clear" })).ToBeVisibleAsync();
         await Assertions.Expect(harness.Page.Locator("#sports-list")).ToContainTextAsync(sportName);
 
         var sportRow = harness.Page.Locator("#sports-table-body tr").Filter(new() { HasText = sportName });

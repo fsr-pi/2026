@@ -47,7 +47,7 @@ public class ProviderSpecificQueryShould
             .AddUserSecrets<ProviderSpecificQueryShould>(optional: true)
             .Build();
 
-        var productionConnectionString = configuration.GetConnectionString("EventsPostgres");
+        var productionConnectionString = configuration.GetConnectionString("EventsPostgres-Test");
         Assert.False(
             string.IsNullOrWhiteSpace(productionConnectionString),
             "The EventsPostgres connection string must be available so the PostgreSQL-backed provider test can connect to the PostgreSQL copy.");

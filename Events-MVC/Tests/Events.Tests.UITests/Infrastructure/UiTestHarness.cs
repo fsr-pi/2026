@@ -98,7 +98,8 @@ internal sealed class UiTestHarness : IAsyncDisposable
         {
             var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
             {
-                Headless = true
+                 Headless = true
+               // Headless = false, SlowMo = 2000
             });
             var browserContext = await browser.NewContextAsync(new BrowserNewContextOptions
             {
