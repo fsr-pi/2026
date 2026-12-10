@@ -29,8 +29,16 @@ jobs:
     steps:
     # ---------- CI: build and test ----------
     - uses: actions/checkout@v6
+    - name: Configure curl for act
+      # Docker host networking can expose an IPv6 route that cannot establish TLS.
+      if: env.ACT == 'true'
+      run: |
+        mkdir -p "$RUNNER_TEMP/act-curl"
+        printf 'ipv4\n' > "$RUNNER_TEMP/act-curl/.curlrc"
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
+      env:
+        CURL_HOME: ${{ env.ACT == 'true' && format('{0}/act-curl', runner.temp) || '' }}
       with:
         dotnet-version: 10.0.x
     - name: Install ICU (act only)
